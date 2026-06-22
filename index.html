@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spatial Overlay Visualizer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        h3 {
+            margin-top: 0;
+            color: #1e293b;
+            font-size: 1.2rem;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+            text-align: center;
+        }
+        .canvas-area {
+            width: 100%;
+            height: 300px;
+            background: #f1f5f9;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+        svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+        /* Base Shapes */
+        .layer-1, .layer-2 {
+            stroke-width: 2;
+            transition: all 0.5s ease;
+        }
+        .layer-1 { stroke: #3b82f6; fill: rgba(59, 130, 246, 0.4); } /* Blue Circle */
+        .layer-2 { stroke: #ef4444; fill: rgba(239, 68, 68, 0.4); } /* Red Rect */
+        
+        #base-layers {
+            transition: opacity 0.4s ease;
+        }
+
+        /* Result Overlays */
+        .result-shape {
+            fill: rgba(139, 92, 246, 0.8); /* Purple */
+            stroke: #5b21b6;
+            stroke-width: 3;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .active-result { opacity: 1; }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-family: monospace;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.95rem;
+            background: #e2e8f0;
+            color: #475569;
+        }
+        button:hover { background: #cbd5e1; }
+        button.active { background: #1e293b; color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        
+        .explanation {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 15px;
+            border-radius: 4px;
+            color: #92400e;
+            font-size: 0.95rem;
+            text-align: center;
+            line-height: 1.5;
+            min-height: 60px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>Spatial Overlay Visualizer</h3>
+    
+    <div class="canvas-area">
+        <svg viewBox="0 0 500 300">
+            <g id="base-layers">
+                <circle class="layer-1" cx="200" cy="150" r="80"></circle>
+                <rect class="layer-2" x="200" y="70" width="160" height="160"></rect>
+                <text x="140" y="155" fill="#1d4ed8" font-weight="bold" font-family="sans-serif">L1</text>
+                <text x="330" y="155" fill="#b91c1c" font-weight="bold" font-family="sans-serif">L2</text>
+            </g>
+            
+            <path id="res-intersection" class="result-shape" d="M 200 70 A 80 80 0 0 1 200 230 Z"></path>
+            
+            <path id="res-difference" class="result-shape" d="M 200 70 A 80 80 0 0 0 200 230 Z"></path>
+            
+            <path id="res-symdiff" class="result-shape" d="M 200 70 A 80 80 0 0 0 200 230 Z M 200 70 L 360 70 L 360 230 L 200 230 A 80 80 0 0 0 200 70 Z"></path>
+            
+            <path id="res-union" class="result-shape" d="M 200 70 A 80 80 0 0 0 200 230 Z M 200 70 A 80 80 0 0 1 200 230 Z M 200 70 L 360 70 L 360 230 L 200 230 A 80 80 0 0 0 200 70 Z"></path>
+        </svg>
+    </div>
+
+    <div class="controls">
+        <button id="btn-orig" class="active" onclick="triggerOverlay('orig')">Base Layers</button>
+        <button id="btn-int" onclick="triggerOverlay('intersection')">Intersection</button>
+        <button id="btn-uni" onclick="triggerOverlay('union')">Union</button>
+        <button id="btn-diff" onclick="triggerOverlay('difference')">Difference (L1-L2)</button>
+        <button id="btn-sym" onclick="triggerOverlay('symdiff')">Sym. Difference</button>
+    </div>
+    
+    <div class="explanation" id="explanation">
+        <b>Base Layers:</b> Two overlapping geometries. Layer 1 is a blue circle, and Layer 2 is a red square. Click the buttons above to perform spatial overlays.
+    </div>
+</div>
+
+<script>
+    function triggerOverlay(type) {
+        // Reset all buttons
+        document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+        
+        // Reset results and base opacity
+        document.querySelectorAll('.result-shape').forEach(shape => shape.classList.remove('active-result'));
+        document.getElementById('base-layers').style.opacity = '0.15';
+        
+        // Highlight active button
+        document.getElementById(`btn-${type === 'intersection' ? 'int' : type === 'union' ? 'uni' : type === 'difference' ? 'diff' : type === 'symdiff' ? 'sym' : 'orig'}`).classList.add('active');
+        
+        const exp = document.getElementById('explanation');
+        
+        if (type === 'orig') {
+            document.getElementById('base-layers').style.opacity = '1';
+            exp.innerHTML = "<b>Base Layers:</b> Two overlapping geometries. Layer 1 is a blue circle, and Layer 2 is a red square. Click the buttons above to perform spatial overlays.";
+        } else if (type === 'intersection') {
+            document.getElementById('res-intersection').classList.add('active-result');
+            exp.innerHTML = "<span style='color:#6d28d9'><b>Intersection:</b></span> Keeps ONLY the areas where the two layers overlap. Essential for finding features that exist inside specific boundary zones.";
+        } else if (type === 'union') {
+            document.getElementById('res-union').classList.add('active-result');
+            exp.innerHTML = "<span style='color:#6d28d9'><b>Union:</b></span> Keeps ALL geometries from both layers, physically slicing them into new distinct pieces wherever their borders cross. Notice the internal cut lines!";
+        } else if (type === 'difference') {
+            document.getElementById('res-difference').classList.add('active-result');
+            exp.innerHTML = "<span style='color:#6d28d9'><b>Difference:</b></span> Keeps only the areas of Layer 1 that DO NOT overlap with Layer 2. Useful for subtracting restricted zones (like lakes) from a study area.";
+        } else if (type === 'symdiff') {
+            document.getElementById('res-symdiff').classList.add('active-result');
+            exp.innerHTML = "<span style='color:#6d28d9'><b>Symmetric Difference:</b></span> Keeps the areas from both layers that DO NOT overlap. It is the exact opposite of an Intersection.";
+        }
+    }
+</script>
+
+</body>
+</html>
